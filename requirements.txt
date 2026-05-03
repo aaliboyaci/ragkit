@@ -1,0 +1,7 @@
+# Runtime dependencies
+anthropic>=0.40
+numpy>=1.24
+
+# Optional extras (install manually if you want them):
+#   pip install sentence-transformers   # semantic embeddings backend
+#   pip install pypdf                    # PDF loading

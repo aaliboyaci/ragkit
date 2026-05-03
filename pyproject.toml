@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ragkit"
+version = "0.1.0"
+description = "A tiny, hackable Retrieval-Augmented Generation engine powered by Claude."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Ali Boyacı" }]
+keywords = ["rag", "llm", "claude", "anthropic", "embeddings", "retrieval", "ai"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "anthropic>=0.40",
+    "numpy>=1.24",
+]
+
+[project.optional-dependencies]
+semantic = ["sentence-transformers>=2.2"]
+pdf = ["pypdf>=4.0"]
+dev = ["pytest>=7.4", "ruff>=0.4"]
+
+[project.scripts]
+ragkit = "ragkit.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/aliboyaci/ragkit"
+Issues = "https://github.com/aliboyaci/ragkit/issues"
+
+[tool.setuptools.packages.find]
+include = ["ragkit*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
