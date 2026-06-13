@@ -1,5 +1,9 @@
 # ragkit — a tiny, hackable RAG engine powered by Claude
 
+[![CI](https://github.com/aliboyaci/ragkit/actions/workflows/ci.yml/badge.svg)](https://github.com/aliboyaci/ragkit/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.9%2B-blue)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
+
 `ragkit` is a small Retrieval-Augmented Generation (RAG) library you can read in
 an afternoon. It ingests your documents, splits them into chunks, embeds them,
 stores the vectors, retrieves the most relevant passages for a question, and asks
