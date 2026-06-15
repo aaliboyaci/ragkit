@@ -60,6 +60,16 @@ class RagPipeline:
         self.retriever = Retriever(store, embedder, top_k=self.settings.top_k)
         self._llm = llm
 
+    def __len__(self) -> int:
+        """Number of indexed chunks."""
+        return len(self.store)
+
+    def __repr__(self) -> str:
+        return (
+            f"RagPipeline(chunks={len(self.store)}, embedder={self.settings.embedder!r}, "
+            f"model={self.settings.model!r}, top_k={self.settings.top_k})"
+        )
+
     # ------------------------------------------------------------------ builders
     @classmethod
     def from_documents(

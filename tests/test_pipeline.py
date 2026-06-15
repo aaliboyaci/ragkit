@@ -72,6 +72,13 @@ def test_ask_stream_yields_text():
     assert "ANSWER" in out
 
 
+def test_len_and_repr():
+    rag = RagPipeline.from_documents(_docs(), settings=_settings())
+    assert len(rag) == len(rag.store)
+    assert "RagPipeline(chunks=" in repr(rag)
+    assert "hashing" in repr(rag)
+
+
 def test_save_and_reload_preserves_index(tmp_path):
     rag = RagPipeline.from_documents(_docs(), settings=_settings())
     path = tmp_path / "store"
