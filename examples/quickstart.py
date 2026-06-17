@@ -22,7 +22,7 @@ from ragkit import RagPipeline  # noqa: E402
 def main() -> None:
     question = sys.argv[1] if len(sys.argv) > 1 else "What problem does RAG solve?"
 
-    print(f"Indexing data/sample_docs ...")
+    print("Indexing data/sample_docs ...")
     rag = RagPipeline.from_directory("data/sample_docs")
     print(f"  indexed {len(rag.store)} chunks\n")
 
