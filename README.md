@@ -81,6 +81,18 @@ and replace any of them.
 
 See [`docs/architecture.md`](docs/architecture.md) for the design walkthrough.
 
+## Roadmap
+
+Ideas I'd like to explore next, roughly in order:
+
+- [ ] Hybrid retrieval (combine lexical + semantic scores).
+- [ ] A cross-encoder re-ranking stage between retrieval and generation.
+- [ ] Streaming citations as they're resolved, not just at the end.
+- [ ] An optional on-disk approximate index (HNSW) for larger corpora.
+- [ ] Answer-faithfulness evaluation (does the answer stay within its citations?).
+
+Contributions and ideas welcome — see [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
