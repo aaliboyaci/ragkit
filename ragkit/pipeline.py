@@ -2,10 +2,12 @@
 
 ``RagPipeline`` ties the stages together:
 
-    documents → chunks → embeddings → vector store → retriever → Claude
+    documents → chunks → embeddings → vector store → retrieval → (re-rank) → Claude
 
 It is the one class most users touch. Build it from a directory, an existing
-index, or by hand, then call :meth:`ask`.
+index, or by hand, then call :meth:`ask`. Retrieval defaults to hybrid
+(semantic + BM25); optional LLM re-ranking and faithfulness evaluation are
+available through settings / methods.
 """
 
 from __future__ import annotations
@@ -18,10 +20,12 @@ from typing import Iterator, List, Optional, Sequence
 from .chunking import Chunk, chunk_text
 from .config import Settings
 from .embeddings import Embedder, build_embedder
+from .evaluation import FaithfulnessJudge, FaithfulnessReport
 from .llm import ClaudeClient
 from .loaders import Document, load_directory
 from .prompts import SYSTEM_PROMPT, build_prompt
-from .retriever import RetrievedChunk, Retriever
+from .rerank import ClaudeReranker
+from .retriever import HybridRetriever, RetrievedChunk, Retriever
 from .vectorstore import VectorStore
 
 
@@ -57,16 +61,19 @@ class RagPipeline:
         self.settings = settings or Settings()
         self.store = store
         self.embedder = embedder
-        self.retriever = Retriever(store, embedder, top_k=self.settings.top_k)
+        self.retriever = self._build_retriever()
         self._llm = llm
+        self._reranker: Optional[ClaudeReranker] = None
 
     def __len__(self) -> int:
         """Number of indexed chunks."""
         return len(self.store)
 
     def __repr__(self) -> str:
+        strategy = "hybrid" if self.settings.use_hybrid else "semantic"
         return (
-            f"RagPipeline(chunks={len(self.store)}, embedder={self.settings.embedder!r}, "
+            f"RagPipeline(chunks={len(self.store)}, retrieval={strategy!r}, "
+            f"rerank={self.settings.rerank}, embedder={self.settings.embedder!r}, "
             f"model={self.settings.model!r}, top_k={self.settings.top_k})"
         )
 
@@ -91,7 +98,9 @@ class RagPipeline:
         return cls.from_documents(load_directory(path), settings=settings)
 
     @classmethod
-    def load(cls, store_path: str | os.PathLike, *, settings: Optional[Settings] = None) -> "RagPipeline":
+    def load(
+        cls, store_path: str | os.PathLike, *, settings: Optional[Settings] = None
+    ) -> "RagPipeline":
         """Load a previously-saved index from disk."""
         settings = settings or Settings()
         store = VectorStore.load(store_path)
@@ -119,16 +128,20 @@ class RagPipeline:
 
     def ask(self, question: str, *, top_k: int | None = None) -> Answer:
         """Retrieve context and return a grounded answer from Claude."""
-        hits = self.retrieve(question, top_k=top_k)
+        hits = self._retrieve_for_answer(question, top_k=top_k)
         prompt = build_prompt(question, hits)
         text = self.llm.complete(system=SYSTEM_PROMPT, prompt=prompt)
         return Answer(text=text, citations=_citations(hits))
 
     def ask_stream(self, question: str, *, top_k: int | None = None) -> Iterator[str]:
         """Stream a grounded answer token-by-token."""
-        hits = self.retrieve(question, top_k=top_k)
+        hits = self._retrieve_for_answer(question, top_k=top_k)
         prompt = build_prompt(question, hits)
         yield from self.llm.stream(system=SYSTEM_PROMPT, prompt=prompt)
+
+    def evaluate_faithfulness(self, question: str, answer: Answer) -> FaithfulnessReport:
+        """Judge whether ``answer``'s claims are supported by its cited passages."""
+        return FaithfulnessJudge(self.llm).judge(question, answer.text, answer.citations)
 
     # ------------------------------------------------------------------ internals
     @property
@@ -139,6 +152,33 @@ class RagPipeline:
                 model=self.settings.model, max_tokens=self.settings.max_tokens
             )
         return self._llm
+
+    @property
+    def reranker(self) -> ClaudeReranker:
+        """Lazily construct the LLM re-ranker."""
+        if self._reranker is None:
+            self._reranker = ClaudeReranker(self.llm)
+        return self._reranker
+
+    def _build_retriever(self):
+        if self.settings.use_hybrid:
+            return HybridRetriever(
+                self.store,
+                self.embedder,
+                top_k=self.settings.top_k,
+                rrf_k=self.settings.rrf_k,
+            )
+        return Retriever(self.store, self.embedder, top_k=self.settings.top_k)
+
+    def _retrieve_for_answer(
+        self, question: str, *, top_k: int | None
+    ) -> List[RetrievedChunk]:
+        k = top_k if top_k is not None else self.settings.top_k
+        if not self.settings.rerank:
+            return self.retrieve(question, top_k=k)
+        # Over-fetch a wider pool, then let the LLM re-rank down to k.
+        candidates = self.retrieve(question, top_k=self.settings.rerank_candidates)
+        return self.reranker.rerank(question, candidates, top_k=k)
 
     def _chunk_documents(self, documents: Sequence[Document]) -> List[Chunk]:
         chunks: List[Chunk] = []

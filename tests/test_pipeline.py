@@ -7,17 +7,18 @@ injecting a fake LLM. The hashing embedder makes retrieval deterministic.
 from ragkit.config import Settings
 from ragkit.llm import ClaudeClient
 from ragkit.loaders import Document
-from ragkit.pipeline import RagPipeline
+from ragkit.pipeline import Answer, Citation, RagPipeline
 
 
 class FakeLLM(ClaudeClient):
-    """A ClaudeClient stand-in that echoes the prompt instead of calling the API."""
+    """A ClaudeClient stand-in that never calls the API."""
 
-    def __init__(self):  # noqa: D107 - deliberately skip the real __init__
+    def __init__(self, json_response=None):  # noqa: D107 - skip the real __init__
         self.model = "fake"
         self.max_tokens = 256
         self.last_prompt = None
         self.last_system = None
+        self._json = json_response or {}
 
     def complete(self, *, system, prompt):
         self.last_system = system
@@ -30,6 +31,11 @@ class FakeLLM(ClaudeClient):
         yield "ANSWER "
         yield "grounded [1]"
 
+    def complete_json(self, *, system, prompt, schema):
+        self.last_system = system
+        self.last_prompt = prompt
+        return self._json
+
 
 def _docs():
     return [
@@ -39,8 +45,10 @@ def _docs():
     ]
 
 
-def _settings():
-    return Settings(embedder="hashing", embed_dim=256, chunk_size=200, chunk_overlap=20, top_k=2)
+def _settings(**overrides):
+    base = dict(embedder="hashing", embed_dim=256, chunk_size=200, chunk_overlap=20, top_k=2)
+    base.update(overrides)
+    return Settings(**base)
 
 
 def test_from_documents_indexes_chunks():
@@ -54,6 +62,12 @@ def test_retrieve_ranks_relevant_doc_first():
     assert "Embeddings" in hits[0].chunk.text
 
 
+def test_semantic_mode_also_works():
+    rag = RagPipeline.from_documents(_docs(), settings=_settings(use_hybrid=False))
+    hits = rag.retrieve("potassium fruit")
+    assert any("Bananas" in h.chunk.text for h in hits)
+
+
 def test_ask_builds_grounded_prompt_and_returns_citations():
     rag = RagPipeline.from_documents(_docs(), settings=_settings())
     rag._llm = FakeLLM()
@@ -61,7 +75,6 @@ def test_ask_builds_grounded_prompt_and_returns_citations():
     assert "ANSWER" in answer.text
     assert len(answer.citations) == 2
     assert answer.citations[0].index == 1
-    # the retrieved context must have been placed into the prompt
     assert "Context passages" in rag._llm.last_prompt
 
 
@@ -72,10 +85,35 @@ def test_ask_stream_yields_text():
     assert "ANSWER" in out
 
 
+def test_ask_with_rerank_returns_top_k():
+    rag = RagPipeline.from_documents(_docs(), settings=_settings(rerank=True, rerank_candidates=3))
+    rag._llm = FakeLLM(json_response={"ranking": [{"id": 1, "relevance": 0.9}, {"id": 2, "relevance": 0.4}]})
+    answer = rag.ask("how does RAG ground answers?")
+    assert "ANSWER" in answer.text
+    assert len(answer.citations) == 2  # reranked down to top_k
+
+
+def test_evaluate_faithfulness():
+    rag = RagPipeline.from_documents(_docs(), settings=_settings())
+    rag._llm = FakeLLM(
+        json_response={
+            "claims": [
+                {"claim": "RAG grounds answers", "supported": True, "support_passage": 1, "reason": "ok"},
+                {"claim": "made up", "supported": False, "support_passage": None, "reason": "no support"},
+            ]
+        }
+    )
+    answer = Answer(text="...", citations=[Citation(index=1, source="b.md", score=0.5, text="RAG grounds answers.")])
+    report = rag.evaluate_faithfulness("what is rag?", answer)
+    assert report.total == 2
+    assert report.score == 0.5
+
+
 def test_len_and_repr():
     rag = RagPipeline.from_documents(_docs(), settings=_settings())
     assert len(rag) == len(rag.store)
     assert "RagPipeline(chunks=" in repr(rag)
+    assert "hybrid" in repr(rag)
     assert "hashing" in repr(rag)
 
 
