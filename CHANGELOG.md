@@ -4,6 +4,26 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/), and this project adheres to
 semantic versioning.
 
+## [0.2.0] - 2026-06-17
+
+Retrieval quality and answer-trust upgrades.
+
+### Added
+- `lexical.BM25Index` — BM25 keyword index over the chunks.
+- `retriever.HybridRetriever` — fuses semantic + BM25 rankings with Reciprocal
+  Rank Fusion. Hybrid is now the default retrieval strategy.
+- `rerank.ClaudeReranker` — optional LLM re-ranking of retrieved candidates.
+- `evaluation.FaithfulnessJudge` / `FaithfulnessReport` — LLM-as-judge that scores
+  whether an answer's claims are supported by its cited passages.
+- `ClaudeClient.complete_json` — schema-constrained structured output.
+- `RagPipeline.evaluate_faithfulness`; new `Settings` knobs `use_hybrid`, `rrf_k`,
+  `rerank`, `rerank_candidates`.
+- `examples/evaluate_rag.py` — compares semantic vs hybrid retrieval (hit@k, MRR).
+
+### Changed
+- `RagPipeline` retrieval defaults to hybrid; `ask` supports an optional re-rank
+  stage. `__repr__` now reports the active retrieval strategy.
+
 ## [0.1.0] - 2026-06-15
 
 First public release.
