@@ -1,14 +1,16 @@
 """Claude client wrapper.
 
 A thin adapter over the official ``anthropic`` SDK so the rest of the pipeline
-depends on a tiny, stable surface (``complete`` / ``stream``) instead of the full
-SDK. Defaults follow Anthropic's current guidance: ``claude-opus-4-8`` with
-adaptive thinking, and streaming for the longer answer path.
+depends on a tiny, stable surface (``complete`` / ``stream`` / ``complete_json``)
+instead of the full SDK. Defaults follow Anthropic's current guidance:
+``claude-opus-4-8`` with adaptive thinking, and streaming for the longer answer
+path.
 """
 
 from __future__ import annotations
 
-from typing import Iterator, Optional
+import json
+from typing import Any, Dict, Iterator, Optional
 
 from .config import DEFAULT_MAX_TOKENS, DEFAULT_MODEL
 
@@ -65,3 +67,21 @@ class ClaudeClient:
             messages=[{"role": "user", "content": prompt}],
         ) as stream:
             yield from stream.text_stream
+
+    def complete_json(self, *, system: str, prompt: str, schema: Dict[str, Any]) -> Any:
+        """Return a structured response validated against ``schema``.
+
+        Uses the Messages API ``output_config.format`` so the model is constrained
+        to emit JSON matching the schema — no brittle parsing of free text. The
+        first text block is guaranteed to be valid JSON for the given schema.
+        """
+        response = self._client.messages.create(
+            model=self.model,
+            max_tokens=self.max_tokens,
+            system=system,
+            thinking={"type": "adaptive"},
+            messages=[{"role": "user", "content": prompt}],
+            output_config={"format": {"type": "json_schema", "schema": schema}},
+        )
+        text = "".join(block.text for block in response.content if block.type == "text")
+        return json.loads(text)
