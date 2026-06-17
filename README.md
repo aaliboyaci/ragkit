@@ -1,6 +1,6 @@
 # ragkit — a tiny, hackable RAG engine powered by Claude
 
-[![CI](https://github.com/aliboyaci/ragkit/actions/workflows/ci.yml/badge.svg)](https://github.com/aliboyaci/ragkit/actions/workflows/ci.yml)
+[![CI](https://github.com/aaliboyaci/ragkit/actions/workflows/ci.yml/badge.svg)](https://github.com/aaliboyaci/ragkit/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.9%2B-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
@@ -34,7 +34,7 @@ It is deliberately dependency-light:
 ## Install
 
 ```bash
-git clone https://github.com/aliboyaci/ragkit.git
+git clone https://github.com/aaliboyaci/ragkit.git
 cd ragkit
 python -m venv .venv && . .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -e .
